@@ -1,0 +1,98 @@
+name: Release jqurl
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch: {}
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    env:
+      TAG_NAME: ${{ github.ref_name }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-tags: true
+
+      - name: Ensure README & LICENSE exist (for make dist)
+        run: |
+          [ -f README.md ] || echo "# jqurl" > README.md
+          [ -f LICENSE ] || cat > LICENSE <<'MIT'
+          MIT License
+
+          Copyright (c) 2025 TheMaakarov
+          Permission is hereby granted, free of charge, to any person obtaining a copy
+          of this software and associated documentation files (the "Software"), to deal
+          in the Software without restriction, including without limitation the rights
+          to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+          copies of the Software, and to permit persons to whom the Software is
+          furnished to do so, subject to the following conditions:
+          The above copyright notice and this permission notice shall be included in all
+          copies or substantial portions of the Software.
+          THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+          IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+          FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+          AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+          LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+          OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+          SOFTWARE.
+          MIT
+
+      - name: Install build deps (rpm for rpmbuild, etc.)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm make tar gzip
+
+      - name: (Optional) Lint script with shellcheck
+        run: |
+          sudo apt-get install -y shellcheck || true
+          shellcheck -x jqurl || true
+
+      - name: Show Makefile version vs tag
+        id: ver
+        run: |
+          MF_VER=$(grep -E '^VERSION *:?=' Makefile | sed -E 's/.*= *//')
+          echo "makefile_version=$MF_VER" >> $GITHUB_OUTPUT
+          echo "Makefile VERSION: $MF_VER"
+          echo "Tag name:         ${TAG_NAME}"
+          if [[ "${TAG_NAME#v}" != "$MF_VER" ]]; then
+            echo "::warning::Tag (${TAG_NAME}) & Makefile VERSION (${MF_VER}) don't match"
+          fi
+
+      - name: Build all artifacts
+        run: |
+          make clean
+          make
+          ls -l build || true
+
+      - name: Create checksums
+        run: |
+          mkdir -p out
+          cp "jqurl-${{ steps.ver.outputs.makefile_version }}.tar.gz" out/
+          cp build/jqurl_*.deb out/ || true
+          find build/rpm/RPMS -type f -name '*.rpm' -exec cp {} out/ \; 2>/dev/null || true
+          cp build/jqurl-PKGBUILD-*.tar.gz out/ || true
+
+          cd out
+          sha256sum * > SHA256SUMS.txt
+          echo "out/ content:"
+          ls -l
+
+      - name: Create GitHub Release
+        id: create_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: jqurl ${{ steps.ver.outputs.makefile_version }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: |
+            out/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

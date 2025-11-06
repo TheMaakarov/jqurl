@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 
 NAME := jqurl
-VERSION := 0.1.1
+VERSION := $(shell cat VERSION)
 PREFIX ?= /usr
 BINDIR := $(PREFIX)/bin
 LICENSE := LICENSE
@@ -13,13 +13,20 @@ DESTDIR := $(BUILD)/staging
 
 all: dist deb rpm arch
 
+# Generate the jqurl script from template
+$(GEN_JQURL): jqurl.in
+	@mkdir -p $(GEN)
+	@sed -e 's/@VERSION@/$(VERSION)/g' jqurl.in > $(GEN_JQURL)
+	@chmod 755 $(GEN_JQURL)
+
 # --- plain source tarball ---
 dist: $(TARBALL)
 
-$(TARBALL): jqurl $(LICENSE) README.md
+$(TARBALL): $(GEN_JQURL) $(LICENSE) README.md
 	@rm -rf $(BUILD)/src
 	@mkdir -p $(BUILD)/src/$(NAME)-$(VERSION)
-	@cp -a jqurl $(LICENSE) README.md $(BUILD)/src/$(NAME)-$(VERSION)/
+	@cp -a $(GEN_JQURL) $(BUILD)/src/$(NAME)-$(VERSION)/jqurl
+	@cp -a $(LICENSE) README.md $(BUILD)/src/$(NAME)-$(VERSION)/
 	@tar -C $(BUILD)/src -czf $(TARBALL) $(NAME)-$(VERSION)
 	@echo "Created $(TARBALL)"
 
@@ -27,7 +34,7 @@ $(TARBALL): jqurl $(LICENSE) README.md
 deb: jqurl
 	@rm -rf $(BUILD)/deb
 	@mkdir -p $(BUILD)/deb/DEBIAN $(BUILD)/deb$(BINDIR)
-	@install -Dm755 jqurl $(BUILD)/deb$(BINDIR)/jqurl
+	@install -Dm755 $(GEN_JQURL) $(BUILD)/deb$(BINDIR)/jqurl
 	@printf "Package: $(NAME)\nVersion: $(VERSION)\nSection: utils\nPriority: optional\nArchitecture: all\nDepends: bash, curl, jq\nMaintainer: TheMaakarov <the.maakarov@gmail.com>\nDescription: Tiny wrapper for \"curl … | jq …\"\n jqurl is a small utility that forwards args to curl and jq with sane defaults and proper error handling.\n" > $(BUILD)/deb/DEBIAN/control
 	@dpkg-deb --build $(BUILD)/deb $(BUILD)/$(NAME)_$(VERSION)_all.deb
 	@echo "Created $(BUILD)/$(NAME)_$(VERSION)_all.deb"
@@ -62,7 +69,7 @@ install -Dm755 jqurl %{buildroot}/usr/bin/jqurl
 endef
 export RPM_SPEC
 
-rpm: jqurl
+rpm: $(GEN_JQURL)
 	@rm -rf $(BUILD)/rpm
 	@mkdir -p $(BUILD)/rpm/BUILD $(BUILD)/rpm/RPMS $(BUILD)/rpm/SOURCES $(BUILD)/rpm/SPECS $(BUILD)/rpm/SRPMS
 	@cp $(TARBALL) $(BUILD)/rpm/SOURCES/ 2>/dev/null || ( $(MAKE) dist && cp $(TARBALL) $(BUILD)/rpm/SOURCES/ )
@@ -71,10 +78,11 @@ rpm: jqurl
 	@echo "RPMS in $(BUILD)/rpm/RPMS"
 
 # --- Arch Linux PKGBUILD tarball ---
-arch: jqurl packaging/arch/PKGBUILD
+arch: $(GEN_JQURL) packaging/arch/PKGBUILD
 	@rm -rf $(BUILD)/arch
 	@mkdir -p $(BUILD)/arch
-	@cp jqurl packaging/arch/PKGBUILD $(BUILD)/arch/
+	@cp $(GEN_JQURL) $(BUILD)/arch/jqurl
+	@cp packaging/arch/PKGBUILD $(BUILD)/arch/
 	@sed -i "s/^pkgver=.*/pkgver=$(VERSION)/" $(BUILD)/arch/PKGBUILD
 	@cd $(BUILD)/arch && tar -czf ../$(NAME)-PKGBUILD-$(VERSION).tar.gz PKGBUILD jqurl
 	@echo "Created $(BUILD)/$(NAME)-PKGBUILD-$(VERSION).tar.gz"
