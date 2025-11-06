@@ -6,6 +6,9 @@ on:
       - 'v*.*.*'
   workflow_dispatch: {}
 
+permissions:
+  contents: write
+
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
@@ -17,6 +20,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
           fetch-tags: true
 
       - name: Ensure README & LICENSE exist (for make dist)
@@ -53,15 +58,17 @@ jobs:
           sudo apt-get install -y shellcheck || true
           shellcheck -x jqurl || true
 
-      - name: Show Makefile version vs tag
+      - name: Resolve version (from VERSION file) and compare with tag
         id: ver
         run: |
-          MF_VER=$(grep -E '^VERSION *:?=' Makefile | sed -E 's/.*= *//')
-          echo "makefile_version=$MF_VER" >> $GITHUB_OUTPUT
-          echo "Makefile VERSION: $MF_VER"
-          echo "Tag name:         ${TAG_NAME}"
-          if [[ "${TAG_NAME#v}" != "$MF_VER" ]]; then
-            echo "::warning::Tag (${TAG_NAME}) & Makefile VERSION (${MF_VER}) don't match"
+          set -eu
+          FILE_VER="$(tr -d '\r\n' < VERSION)"
+          echo "resolved_version=$FILE_VER" >> "$GITHUB_OUTPUT"
+          echo "Resolved VERSION: $FILE_VER"
+          echo "Tag name:        ${TAG_NAME}"
+
+          if [[ "${TAG_NAME#v}" != "$FILE_VER" ]]; then
+            echo "::warning::Tag (${TAG_NAME}) & VERSION file (${FILE_VER}) don't match"
           fi
 
       - name: Build all artifacts
@@ -73,7 +80,7 @@ jobs:
       - name: Create checksums
         run: |
           mkdir -p out
-          cp "jqurl-${{ steps.ver.outputs.makefile_version }}.tar.gz" out/
+          cp "jqurl-${{ steps.ver.outputs.resolved_version }}.tar.gz" out/
           cp build/jqurl_*.deb out/ || true
           find build/rpm/RPMS -type f -name '*.rpm' -exec cp {} out/ \; 2>/dev/null || true
           cp build/jqurl-PKGBUILD-*.tar.gz out/ || true
@@ -88,7 +95,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: jqurl ${{ steps.ver.outputs.makefile_version }}
+          name: jqurl ${{ steps.ver.outputs.resolved_version }}
           draft: false
           prerelease: false
           generate_release_notes: true
