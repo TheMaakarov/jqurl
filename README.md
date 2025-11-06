@@ -12,11 +12,83 @@ A command-line utility that safely combines `curl` and `jq` for working with JSO
 
 ## Installation 📦
 
-Ensure you have both `curl` and `jq` installed on your system. Then:
+Ensure you have both `curl` and `jq` installed on your system. Then choose one of the following installation methods:
 
-1. Download the `jqurl` script
-2. Make it executable: `chmod +x jqurl`
-3. Move it to your PATH: `sudo mv jqurl /usr/local/bin/`
+### Option A: Debian/Ubuntu (using .deb package)
+
+```bash
+# Download the .deb package
+wget https://github.com/TheMaakarov/jqurl/releases/download/v0.1.1/jqurl_0.1.1_all.deb
+
+# Install using dpkg
+sudo dpkg -i jqurl_0.1.1_all.deb || sudo apt -f install
+
+# Alternative: using apt (moves the .deb to /tmp first)
+sudo apt install /tmp/jqurl_0.1.1_all.deb
+```
+
+### Option B: Arch Linux (using PKGBUILD)
+
+```bash
+# Download and extract the PKGBUILD package
+wget https://github.com/TheMaakarov/jqurl/releases/download/v0.1.1/jqurl-PKGBUILD-0.1.1.tar.gz
+tar -xzf jqurl-PKGBUILD-0.1.1.tar.gz
+cd build/arch
+
+# Build and install
+makepkg -si
+```
+
+### Option C: Manual Installation (any Linux distribution)
+
+```bash
+# Download the script
+curl -fsSL https://raw.githubusercontent.com/TheMaakarov/jqurl/v0.1.1/jqurl -o jqurl
+
+# Make executable and install
+chmod +x jqurl
+sudo install -Dm755 jqurl /usr/local/bin/jqurl
+```
+
+### Building from Source
+
+If you want to build the packages yourself:
+
+```bash
+# Clone the repository
+git clone https://github.com/TheMaakarov/jqurl.git
+cd jqurl
+
+# Build all available packages
+make
+
+# This will generate:
+# - jqurl-0.1.1.tar.gz
+# - build/jqurl_0.1.1_all.deb
+# - build/rpm/RPMS/noarch/jqurl-0.1.1-1.noarch.rpm (if rpmbuild is available)
+# - build/jqurl-PKGBUILD-0.1.1.tar.gz
+```
+
+## Uninstallation
+
+To remove jqurl from your system, use the appropriate method based on how you installed it:
+
+### Debian/Ubuntu
+```bash
+sudo apt remove jqurl
+# or
+sudo dpkg -r jqurl
+```
+
+### Arch Linux
+```bash
+sudo pacman -R jqurl
+```
+
+### Manual Installation
+```bash
+sudo rm /usr/local/bin/jqurl
+```
 
 ## Usage 🔧
 
