@@ -11,6 +11,9 @@ TARBALL := $(NAME)-$(VERSION).tar.gz
 BUILD   := build
 DESTDIR := $(BUILD)/staging
 
+GEN     := $(BUILD)/gen
+GEN_JQURL := $(GEN)/jqurl
+
 all: dist deb rpm arch
 
 # Generate the jqurl script from template
@@ -31,7 +34,7 @@ $(TARBALL): $(GEN_JQURL) $(LICENSE) README.md
 	@echo "Created $(TARBALL)"
 
 # --- .deb (no debhelper; hand-rolled) ---
-deb: jqurl
+deb: $(GEN_JQURL)
 	@rm -rf $(BUILD)/deb
 	@mkdir -p $(BUILD)/deb/DEBIAN $(BUILD)/deb$(BINDIR)
 	@install -Dm755 $(GEN_JQURL) $(BUILD)/deb$(BINDIR)/jqurl
