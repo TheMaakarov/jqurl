@@ -1,0 +1,15 @@
+# Maintainer: TheMaakarov <the.maakarov@gmail.com>
+pkgname=jqurl
+pkgver=0.0.0   # overwritten by Makefile
+pkgrel=1
+pkgdesc="Tiny wrapper for 'curl … | jq …'"
+arch=('any')
+url="https://github.com/TheMaakarov/jqurl"
+license=('MIT')
+depends=('bash' 'curl' 'jq')
+source=('jqurl')
+sha256sums=('SKIP')
+
+package() {
+  install -Dm755 "$srcdir/jqurl" "$pkgdir/usr/bin/jqurl"
+}

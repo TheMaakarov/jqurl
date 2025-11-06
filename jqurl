@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# jqurl — curl … | jq … (safe version)
+# License: MIT
+
+set -euo pipefail
+VERSION="0.1.1"
+
+usage() {
+  cat <<EOF
+jqurl v${VERSION}
+Usage:
+  jqurl [CURL_ARGS ...] URL
+  jqurl [CURL_ARGS ...] URL -- [JQ_ARGS ...]
+  jqurl [CURL_ARGS ...] -f|--filter 'JQ_PROGRAM' URL
+
+Examples:
+  jqurl https://api.github.com/repos/stedolan/jq
+  jqurl -H 'Authorization: Bearer TOKEN' https://api.example.com/items -- '.data[] | {id, name}'
+  jqurl -X POST -d '{"q":"hi"}' -f '.results' https://api.example.com/search
+
+Notes:
+  • Everything before a literal '--' is sent to curl.
+  • Everything after '--' is sent to jq unchanged.
+  • If no jq program is given, defaults to '.' (identity).
+  • Adds 'Accept: application/json' unless you override with -H.
+  • Fails on HTTP errors (uses --fail-with-body if curl supports it).
+EOF
+}
+
+have() { command -v "$1" >/dev/null 2>&1; }
+have curl || { echo "jqurl: 'curl' not found" >&2; exit 127; }
+have jq   || { echo "jqurl: 'jq' not found"   >&2; exit 127; }
+
+CURL_FAIL_SWITCH="--fail"
+if curl --help all 2>/dev/null | grep -q -- '--fail-with-body'; then
+  CURL_FAIL_SWITCH="--fail-with-body"
+fi
+
+curl_args=()
+jq_args=()
+jq_filter=""
+add_accept_hdr=1
+mode="curl"
+
+while (($#)); do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    -V|--version) printf "jqurl %s\n" "$VERSION"; exit 0 ;;
+    --) mode="jq"; shift; break ;;
+    -f|--filter)
+      [[ $# -ge 2 ]] || { echo "jqurl: missing argument for $1" >&2; exit 2; }
+      jq_filter=$2; shift 2 ;;
+    -H|--header)
+      if [[ $# -ge 2 ]] && [[ "${2,,}" == accept:* ]]; then
+        add_accept_hdr=0
+      fi
+      curl_args+=("$1" "$2"); shift 2 ;;
+    *) curl_args+=("$1"); shift ;;
+  esac
+done
+
+# After `--`, remaining go straight to jq
+if [[ "$mode" == "jq" ]]; then
+  while (($#)); do jq_args+=("$1"); shift; done
+fi
+
+# Default Accept header if user didn't provide one
+if (( add_accept_hdr )); then
+  curl_args+=(-H "Accept: application/json")
+fi
+
+# If no jq program provided at all, default to identity (.)
+if [[ -z "$jq_filter" ]]; then
+  # Detect if jq_args already contains a non-flag "program"
+  has_prog=0
+  for a in "${jq_args[@]:-}"; do
+    [[ "${a:0:1}" == "-" ]] || { has_prog=1; break; }
+  done
+  (( has_prog )) || jq_filter="."
+fi
+
+# Run: curl … | jq …
+if [[ -n "$jq_filter" ]]; then
+  curl -sS "$CURL_FAIL_SWITCH" "${curl_args[@]}" | jq "$jq_filter" "${jq_args[@]}"
+else
+  curl -sS "$CURL_FAIL_SWITCH" "${curl_args[@]}" | jq "${jq_args[@]}"
+fi
